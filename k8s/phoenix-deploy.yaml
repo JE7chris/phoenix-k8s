@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-deploy
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: phoenix
+  template:
+    metadata:
+      labels:
+        app: phoenix
+    spec:
+      containers:
+        - name: phoenix-container
+          image: phoenixprj-phoenix-app:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          # 👇 新增：资源限制 (SRE 核心最佳实践)
+          resources:
+            requests:
+              cpu: "100m"    # 启动最少需要 0.1 核
+              memory: "64Mi" # 启动最少需要 64MB 内存
+            limits:
+              cpu: "200m"    # 最多允许用 0.2 核 (超过会被限流)
+              memory: "128Mi" # 最多允许用 128MB (超过会被 OOM Kill)
+          
+          # 👇 环境变量配置 (保持不变)
+          env:
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: phoenix-config
+                  key: REDIS_HOST
+            - name: FLASK_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: phoenix-secret
+                  key: FLASK_SECRET_KEY
+          
+          # 👇 探针配置 (保持不变)
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
